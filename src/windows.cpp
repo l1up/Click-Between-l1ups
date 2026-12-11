@@ -76,6 +76,11 @@ static void emitForceSocd() {
 	forceSocdOut.clear();
 }
 
+// how long "Force SOCD" holds back a release waiting for the keyboard's matching re-press
+void linuxSetForceSocdWindow(double seconds) {
+	forceSocdState.setWindow(seconds);
+}
+
 void linuxResetKeyState() {
 	for (auto& s : heldKeys) s.clear();
 	for (auto& p : pendingReleases) p.active = false;

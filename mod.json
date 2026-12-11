@@ -120,6 +120,19 @@
 			"enable-if": "saved:you-must-be-on-linux-to-change-this && wine-workaround",
 			"platforms": ["win"]
 		},
+		"force-socd-window": {
+			"name": "Force SOCD Window (ms)",
+			"description": "Keyboard SOCD swaps keys by sending a release and a press a few ms apart. This is how long the mod waits for the second half before it treats a release as real. If the action still lets go when you release the second key while the first is still held, raise this. Lower = releases arrive sooner, higher = more forgiving.",
+			"type": "int",
+			"default": 8,
+			"min": 1,
+			"max": 30,
+			"control": {
+				"slider": true
+			},
+			"enable-if": "force-socd",
+			"platforms": ["win"]
+		},
 		"right-click": {
 			"name": "Right Click P2",
 			"description": "Use right click for player 2 jump.",

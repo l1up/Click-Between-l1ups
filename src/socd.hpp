@@ -10,8 +10,10 @@
 //    while the other is still held, the other one takes over again.
 //  - Jump never conflicts with Left/Right.
 //  - A keyboard doing its own SOCD answers "press key2 while key1 is held" with "release key1" + "press key2"
-//    (either order, ~1ms apart). The release of an action's last key is therefore held back for WINDOW seconds,
-//    and dropped together with a press of that same action that arrives inside the window.
+//    (either order, a few ms apart). The release of an action's last key is therefore held back for the window
+//    (setWindow, default WINDOW seconds), and dropped together with a press of that same action that arrives inside it.
+//    The same happens in reverse when the second key is let go while the first is still physically held:
+//    "release key2" + "press key1".
 
 #include <array>
 #include <cstddef>
@@ -31,7 +33,10 @@ struct Output {
 
 class LastInputPriority {
 public:
-	static constexpr double WINDOW = 0.002; // seconds
+	static constexpr double WINDOW = 0.002; // seconds, default hold-back window
+
+	void setWindow(double seconds) { m_window = seconds; }
+	double window() const { return m_window; }
 
 	// a physical key bound to `action` went down (press = true) or up. `time` is the event's timestamp.
 	// Resulting press/release commands for the game are appended to `out`.
@@ -49,10 +54,10 @@ public:
 		resolve(time, out);
 	}
 
-	// emit held-back releases that are older than WINDOW relative to `now`
+	// emit held-back releases that are older than the window relative to `now`
 	void flush(double now, std::vector<Output>& out) {
 		for (size_t i = 0; i < 3; i++) {
-			if (m_pending[i].active && m_pending[i].time + WINDOW < now) emitRelease(i, out);
+			if (m_pending[i].active && m_pending[i].time + m_window < now) emitRelease(i, out);
 		}
 	}
 
@@ -78,6 +83,7 @@ private:
 	std::array<bool, 3> m_down{};                       // what the game has been told, per action
 	std::array<Pending, 3> m_pending;                   // held-back releases
 	Action m_last = Action::Left;                       // which of Left/Right was pressed most recently
+	double m_window = WINDOW;
 
 	void emitRelease(size_t i, std::vector<Output>& out) {
 		double t = m_pending[i].active ? m_pending[i].time : 0;

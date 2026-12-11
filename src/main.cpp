@@ -879,6 +879,11 @@ $on_mod(Loaded) {
 		linuxResetKeyState(); // the two modes track keys differently, so start clean
 	});
 
+	linuxSetForceSocdWindow(Mod::get()->getSettingValue<int64_t>("force-socd-window") / 1000.0);
+	listenForSettingChanges<int64_t>("force-socd-window", +[](int64_t ms) {
+		linuxSetForceSocdWindow(ms / 1000.0);
+	});
+
 	(void) Mod::get()->hook(
 		reinterpret_cast<void*>(geode::base::get() + 0x71ef0),
 		Slerp2D,
