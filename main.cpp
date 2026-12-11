@@ -9,6 +9,7 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/EndLevelLayer.hpp>
+#include <Geode/loader/GameEvent.hpp>
 #include <Geode/modify/GJGameLevel.hpp>
 #include <Geode/modify/PauseLayer.hpp>
 #include <tulip/TulipHook.hpp>
@@ -132,6 +133,18 @@ Step popStepQueue() {
 }
 
 #ifdef GEODE_IS_WINDOWS
+// writes the keybinds the mod is using to the Geode log (so it is clear which key it thinks belongs to which action)
+static void logKeybinds(const char* source) {
+	auto fmt = [](const std::unordered_set<size_t>& s) {
+		std::string r;
+		for (auto k : s) r += std::to_string(k) + " ";
+		return r;
+	};
+	log::info("[CBF] keybinds from {}: p1Jump=[{}] p1Left=[{}] p1Right=[{}] p2Jump=[{}] p2Left=[{}] p2Right=[{}]",
+		source, fmt(inputBinds[p1Jump]), fmt(inputBinds[p1Left]), fmt(inputBinds[p1Right]),
+		fmt(inputBinds[p2Jump]), fmt(inputBinds[p2Left]), fmt(inputBinds[p2Right]));
+}
+
 /*
 prepare list of keybinds for linux
 */
@@ -151,6 +164,7 @@ void updateKeybinds() {
 		inputBinds[p2Jump] = { KEY_Up, CONTROLLER_LB };
 		inputBinds[p2Left] = { KEY_Left, CONTROLLER_RTHUMBSTICK_LEFT };
 		inputBinds[p2Right] = { KEY_Right, CONTROLLER_RTHUMBSTICK_RIGHT };
+		logKeybinds("built-in defaults (Custom Keybinds mod not loaded)");
 		return;
 	}
 
@@ -175,6 +189,7 @@ void updateKeybinds() {
 	for (int i = 0; i < v.size(); i++) binds[p2Right].emplace(v[i].key);
 
 	inputBinds = binds;
+	logKeybinds("Custom Keybinds mod");
 }
 #endif
 
@@ -194,57 +209,68 @@ void decomp_resetCollisionLog(PlayerObject* p) {
 
 double averageDelta = 0.0;
 
-bool physicsBypass;
+bool physicsBypass;  // physics bypass is currently active
 bool legacyBypass;
+bool speedhackCompat = true; // the "Speedhack Compatibility" setting
+bool pbWanted = false;     // what the "Enable Physics Bypass" setting says
+bool pbSuspended = false;  // true while physics bypass is switched off because a speedhack was detected
+
+void togglePhysicsBypass(bool enable);
+void updatePhysicsBypass();
 
 /*
-speedhacks (Megahack etc.) scale the delta the game receives, but physics bypass replaces that delta with the
-real time between frames, which throws the speed away. To keep speedhacks working, estimate the speed from
-raw / real: raw = delta the game was handed (speedhack applied), real = precisely measured time between frames.
-The two clocks disagree by a little, so the estimate is smoothed, and big jumps (a new speed) are only
-accepted after a few consistent frames so that single lag spikes are ignored.
+Physics bypass replaces the game's delta with the real time between frames, which throws away the speed set by
+speedhacks (Megahack etc.): the game slows down but the physics don't. Vanilla physics follow the speedhack,
+so when a speedhack is detected, physics bypass is switched off, and switched back on once it's gone.
+
+Detection: over short windows, compare the delta the game computed (vanilla) with the real time between frames.
+They only disagree when something scales the game's time. Needs a few consistent windows to switch,
+so single lag spikes don't trigger it.
 */
-double speedEma = 1.0;
-double speedCandidate = 0.0;
-int speedStreak = 0;
-double lastLoggedSpeed = 1.0;
+void updateSpeedhackDetector(double raw, double vanilla, double real, float timewarp) {
+	if (!pbWanted || !speedhackCompat || real <= 0.0) return;
 
-double updateSpeedScale(double raw, double real) {
-	if (raw > 0.0 && real > 0.0) {
-		double inst = raw / real;
-		if (std::fabs(inst - speedEma) <= speedEma * 0.05) { // normal: smooth out tiny timing differences
-			speedEma += (inst - speedEma) * 0.02;
-			speedStreak = 0;
-		}
-		else { // far from the estimate: only jump once it's consistent for a few frames
-			if (speedStreak > 0 && std::fabs(inst - speedCandidate) <= speedCandidate * 0.05) {
-				speedStreak++;
-				speedCandidate += (inst - speedCandidate) * 0.5;
-			}
-			else {
-				speedCandidate = inst;
-				speedStreak = 1;
-			}
-			if (speedStreak >= 5) {
-				speedEma = speedCandidate;
-				speedStreak = 0;
-			}
-		}
+	static double sumRaw = 0.0, sumVanilla = 0.0, sumReal = 0.0, sumRealWarped = 0.0;
+	sumRaw += raw > 0.0 ? raw : real;
+	sumVanilla += vanilla;
+	sumReal += real;
+	sumRealWarped += real * timewarp;
+	if (sumReal < 0.25) return; // evaluate every quarter second
+
+	double rawRatio = sumRaw / sumReal;
+	double vanillaRatio = sumVanilla / sumRealWarped; // the vanilla delta includes timewarp, so account for that
+	sumRaw = sumVanilla = sumReal = sumRealWarped = 0.0;
+
+	bool deviating = std::fabs(vanillaRatio - 1.0) > 0.03;
+
+	// diagnostics: every window that looks off, otherwise a status line every ~5s
+	static double lastStatus = 0.0;
+	if (std::fabs(vanillaRatio - 1.0) > 0.01 || std::fabs(rawRatio - 1.0) > 0.01) {
+		log::info("[speedhack detector] vanilla ratio {:.3f}, raw ratio {:.3f}, suspended={}", vanillaRatio, rawRatio, pbSuspended);
+	}
+	else if (currentFrameTime - lastStatus > 5.0) {
+		lastStatus = currentFrameTime;
+		log::info("[speedhack detector] ok: vanilla ratio {:.3f}, raw ratio {:.3f}, suspended={}", vanillaRatio, rawRatio, pbSuspended);
 	}
 
-	double speed = std::fabs(speedEma - 1.0) < 0.01 ? 1.0 : speedEma; // no speedhack -> exactly 1.0, nothing changes
-	if (std::fabs(speed - lastLoggedSpeed) > 0.01) { // for debugging speedhack issues
-		log::info("Speed scale estimate: {:.3f}", speed);
-		lastLoggedSpeed = speed;
+	static int streak = 0; // consecutive windows that disagree with the current state
+	if (deviating != pbSuspended) streak++;
+	else streak = 0;
+
+	if (streak >= (pbSuspended ? 4 : 2)) { // slower to switch back on than off
+		streak = 0;
+		pbSuspended = deviating;
+		log::info("Speedhack {} (game speed ratio {:.3f}, raw {:.3f}), physics bypass {}",
+			deviating ? "detected" : "gone", vanillaRatio, rawRatio, deviating ? "suspended" : "resumed");
+		updatePhysicsBypass();
 	}
-	return speed;
 }
 
 /*
 determine the number of physics steps that happen on each frame,
 need to rewrite the vanilla formula bc otherwise you'd have to use inline assembly to get the step count
 */
-int calculateStepCount(double delta, float timewarp, bool forceVanilla, double speed = 1.0) {
+int calculateStepCount(double delta, float timewarp, bool forceVanilla) {
 	if (!physicsBypass || forceVanilla) { // vanilla 2.2
 		return std::round(std::max(1.0, ((delta * 60.0) / std::min(1.0f, timewarp)) * 4.0)); // not sure if this is different from `(delta * 240) / timewarp` bc of float precision
 	}
@@ -252,7 +278,7 @@ int calculateStepCount(double delta, float timewarp, bool forceVanilla, double s
 		return std::round(std::max(4.0, delta * 240.0) / std::min(1.0f, timewarp));
 	}
 	else { // sorta just 2.2 + physics bypass but it doesnt allow below 240 steps/sec, also it smooths things out a bit when lagging
-		double animationInterval = CCDirector::sharedDirector()->getAnimationInterval() * speed; // length of one frame in game time
+		double animationInterval = CCDirector::sharedDirector()->getAnimationInterval();
 		averageDelta = (0.05 * delta) + (0.95 * averageDelta); // exponential moving average to detect lag/external fps caps
 		if (averageDelta > animationInterval * 10) averageDelta = animationInterval * 10; // dont let averageDelta get too high
 
@@ -378,24 +404,18 @@ class $modify(GJBaseGameLayer) {
 	// either use the modified delta to calculate the step count, or use the actual delta if physics bypass is enabled
 	double calculateSteps(float modifiedDelta, double rawDelta = -1.0) {
 		PlayLayer* pl = PlayLayer::get();
+		const double vanillaDelta = modifiedDelta; // before physics bypass replaces it
 		if (pl) {
 			const float timewarp = pl->m_gameState.m_timeWarp;
-			double speed = 1.0;
 
-			if (physicsBypass) {
-				if (softToggle) {
-					double realDelta = CCDirector::sharedDirector()->getActualDeltaTime();
-					speed = updateSpeedScale(rawDelta, realDelta);
-					modifiedDelta = realDelta * timewarp * speed;
-				}
-				else if (!firstFrame) {
-					double realDelta = currentFrameTime - lastFrameTime;
-					speed = updateSpeedScale(rawDelta, realDelta);
-					modifiedDelta = realDelta * timewarp * speed;
-				}
+			if (pbWanted && !softToggle && !firstFrame) {
+				updateSpeedhackDetector(rawDelta, vanillaDelta, currentFrameTime - lastFrameTime, timewarp);
 			}
 
-			stepCount = calculateStepCount(modifiedDelta, timewarp, false, speed);
+			// physics bypass is never active while the mod is soft disabled (see updatePhysicsBypass)
+			if (physicsBypass && !firstFrame) modifiedDelta = (currentFrameTime - lastFrameTime) * timewarp;
+
+			stepCount = calculateStepCount(modifiedDelta, timewarp, false);
 
 			if (pl->m_playerDied || GameManager::sharedState()->getEditorLayer() || softToggle) {
 				skipUpdate = true;
@@ -728,7 +748,16 @@ void togglePhysicsBypass(bool enable) {
 	}
 
 	physicsBypass = enable;
+	log::info("Physics bypass {}", enable ? "on" : "off");
 #endif
+}
+
+/*
+physics bypass is only active when it's enabled in the settings, the mod isn't soft disabled,
+and no speedhack is in the way (see updateSpeedhackDetector)
+*/
+void updatePhysicsBypass() {
+	togglePhysicsBypass(pbWanted && !pbSuspended && !softToggle);
 }
 
 void toggleMod(bool disable) {
@@ -746,6 +775,7 @@ void toggleMod(bool disable) {
 #endif
 
 	softToggle = disable;
+	updatePhysicsBypass();
 
 	// for mod menus that let you toggle cbf mid-attempt
 	PlayLayer* pl = PlayLayer::get();
@@ -798,6 +828,13 @@ class $modify(CBFPauseLayer, PauseLayer) {
 	}
 };
 
+#ifdef GEODE_IS_WINDOWS
+// the game is closing: stop the Linux input program right away
+$on_game(Exiting) {
+	if (linuxNative) linuxShutdown();
+}
+#endif
+
 $on_mod(Loaded) {
 	Mod::get()->setSavedValue<bool>("is-linux", false);
 
@@ -807,8 +844,13 @@ $on_mod(Loaded) {
 	togglePrecisionFix(Mod::get()->getSettingValue<bool>("precision-fix"));
 	listenForSettingChanges<bool>("precision-fix", togglePrecisionFix);
 
-	togglePhysicsBypass(Mod::get()->getSettingValue<bool>("physics-bypass"));
-	listenForSettingChanges<bool>("physics-bypass", togglePhysicsBypass);
+	pbWanted = Mod::get()->getSettingValue<bool>("physics-bypass");
+	updatePhysicsBypass();
+	listenForSettingChanges<bool>("physics-bypass", +[](bool enable) {
+		pbWanted = enable;
+		pbSuspended = false;
+		updatePhysicsBypass();
+	});
 
 	legacyBypass = Mod::get()->getSettingValue<std::string>("bypass-mode") == "2.1";
 	listenForSettingChanges<std::string>("bypass-mode", +[](std::string mode) {
@@ -831,9 +873,29 @@ $on_mod(Loaded) {
 	});
 
 #ifdef GEODE_IS_WINDOWS
+	speedhackCompat = Mod::get()->getSettingValue<bool>("speedhack-compat");
+	listenForSettingChanges<bool>("speedhack-compat", +[](bool enable) {
+		speedhackCompat = enable;
+		if (!enable && pbSuspended) { // turned off while suspended: bring physics bypass back
+			pbSuspended = false;
+			updatePhysicsBypass();
+		}
+	});
+
 	socdFix = Mod::get()->getSettingValue<bool>("socd-fix");
 	listenForSettingChanges<bool>("socd-fix", +[](bool enable) {
 		socdFix = enable;
+	});
+
+	forceSocd = Mod::get()->getSettingValue<bool>("force-socd");
+	listenForSettingChanges<bool>("force-socd", +[](bool enable) {
+		forceSocd = enable;
+		linuxResetKeyState(); // the two modes track keys differently, so start clean
+	});
+
+	linuxSetForceSocdWindow(Mod::get()->getSettingValue<int64_t>("force-socd-window") / 1000.0);
+	listenForSettingChanges<int64_t>("force-socd-window", +[](int64_t ms) {
+		linuxSetForceSocdWindow(ms / 1000.0);
 	});
 
 	(void) Mod::get()->hook(
