@@ -6,6 +6,7 @@ To install this fork your gotta download it from the releases tab, but if you wa
 
 ### Original Features:
 - Enable SOCD compatibility.
+- "Force SOCD" option (Linux/Wine keyboard path): the mod applies its own Last Input Priority to Player 1's keys, independent of the keyboard's SOCD setting. Several keys on one action stay held until the last is released, and when Left and Right are held together the last one pressed wins.
 - Remove SOCD exploit that let you do some weird swift click stuff and other shenaniganz (good thing).
 - Fix CBF Input handling DYING when getting a big lagspike or freeze.
 - Added a CBF Toggle Checkmark on the pause menu because, as this being a fork, mod menus cbf toggles dont work.

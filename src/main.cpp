@@ -873,6 +873,12 @@ $on_mod(Loaded) {
 		socdFix = enable;
 	});
 
+	forceSocd = Mod::get()->getSettingValue<bool>("force-socd");
+	listenForSettingChanges<bool>("force-socd", +[](bool enable) {
+		forceSocd = enable;
+		linuxResetKeyState(); // the two modes track keys differently, so start clean
+	});
+
 	(void) Mod::get()->hook(
 		reinterpret_cast<void*>(geode::base::get() + 0x71ef0),
 		Slerp2D,

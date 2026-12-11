@@ -37,3 +37,4 @@ extern std::unordered_set<uint16_t> heldInputs;
 extern bool enableRightClick;
 extern bool softToggle; // true -> cbf disabled
 extern bool socdFix; // true -> merge SOCD release/press pairs (Linux keyboard path)
+extern bool forceSocd; // true -> the mod applies its own last-input-priority to player 1's keyboard keys (Linux keyboard path)

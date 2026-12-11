@@ -112,6 +112,14 @@
 			"enable-if": "saved:you-must-be-on-linux-to-change-this && wine-workaround",
 			"platforms": ["win"]
 		},
+		"force-socd": {
+			"name": "Force SOCD",
+			"description": "Applies the mod's own Last Input Priority to Player 1's keyboard keys, whatever the keyboard itself does (works with keyboard SOCD on or off).\n- Several keys bound to the same action: the action stays held until the last of them is released.\n- Left and Right held together: the last one pressed wins, and the other takes over again when the winner is released.\nWhen on, this replaces \"SOCD Compatibility\" for Player 1.",
+			"type": "bool",
+			"default": false,
+			"enable-if": "saved:you-must-be-on-linux-to-change-this && wine-workaround",
+			"platforms": ["win"]
+		},
 		"right-click": {
 			"name": "Right Click P2",
 			"description": "Use right click for player 2 jump.",

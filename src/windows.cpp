@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <atomic>
 
+#include "socd.hpp"
+
 LARGE_INTEGER freq;
 
 constexpr size_t RING_BUFFER_SIZE = 256;
@@ -55,9 +57,30 @@ struct PendingRelease {
 static std::array<std::unordered_set<USHORT>, 6> heldKeys;   // physical keys currently down, per action
 static std::array<PendingRelease, 6> pendingReleases;
 
+// ---- Force SOCD (see socd.hpp): the mod's own last-input-priority for player 1's keyboard keys ----
+bool forceSocd = false;
+static socd::LastInputPriority forceSocdState;
+static std::vector<socd::Output> forceSocdOut;
+
+static void emitForceSocd() {
+	for (const auto& o : forceSocdOut) {
+		PlayerButtonCommand cmd;
+		cmd.m_button = o.action == socd::Action::Jump ? PlayerButton::Jump
+			: o.action == socd::Action::Left ? PlayerButton::Left
+			: PlayerButton::Right;
+		cmd.m_isPush = o.push;
+		cmd.m_timestamp = o.time;
+		cmd.m_isPlayer2 = false;
+		inputVector.emplace_back(cmd);
+	}
+	forceSocdOut.clear();
+}
+
 void linuxResetKeyState() {
 	for (auto& s : heldKeys) s.clear();
 	for (auto& p : pendingReleases) p.active = false;
+	forceSocdState.reset();
+	forceSocdOut.clear();
 }
 
 // emit held-back releases that are older than SOCD_WINDOW relative to `now`
@@ -149,6 +172,18 @@ void linuxCheckInputs() {
 			else continue;
 
 			player1 = action <= p1Right;
+
+			// Force SOCD: player 1's keys are handled entirely by the mod's own last-input-priority
+			if (forceSocd && player1) {
+				socd::Action socdAction = action == p1Jump ? socd::Action::Jump
+					: action == p1Left ? socd::Action::Left
+					: socd::Action::Right;
+				forceSocdState.onKey(socdAction, keyCode, value == Press,
+					(double)ev.time.QuadPart / (double)freq.QuadPart, forceSocdOut);
+				emitForceSocd();
+				continue;
+			}
+
 			if (action == p1Jump || action == p2Jump) input.m_button = PlayerButton::Jump;
 			else if (action == p1Left || action == p2Left) input.m_button = PlayerButton::Left;
 			else input.m_button = PlayerButton::Right;
@@ -295,6 +330,10 @@ void linuxCheckInputs() {
 	}
 
 	if (socdFix) flushPendingReleases(getCurrentTimestamp());
+	if (forceSocd) {
+		forceSocdState.flush(getCurrentTimestamp(), forceSocdOut);
+		emitForceSocd();
+	}
 
 	pSharedMem->tail = t;
 }
