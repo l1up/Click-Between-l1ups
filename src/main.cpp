@@ -133,6 +133,18 @@ Step popStepQueue() {
 }
 
 #ifdef GEODE_IS_WINDOWS
+// writes the keybinds the mod is using to the Geode log (so it is clear which key it thinks belongs to which action)
+static void logKeybinds(const char* source) {
+	auto fmt = [](const std::unordered_set<size_t>& s) {
+		std::string r;
+		for (auto k : s) r += std::to_string(k) + " ";
+		return r;
+	};
+	log::info("[CBF] keybinds from {}: p1Jump=[{}] p1Left=[{}] p1Right=[{}] p2Jump=[{}] p2Left=[{}] p2Right=[{}]",
+		source, fmt(inputBinds[p1Jump]), fmt(inputBinds[p1Left]), fmt(inputBinds[p1Right]),
+		fmt(inputBinds[p2Jump]), fmt(inputBinds[p2Left]), fmt(inputBinds[p2Right]));
+}
+
 /*
 prepare list of keybinds for linux
 */
@@ -152,6 +164,7 @@ void updateKeybinds() {
 		inputBinds[p2Jump] = { KEY_Up, CONTROLLER_LB };
 		inputBinds[p2Left] = { KEY_Left, CONTROLLER_RTHUMBSTICK_LEFT };
 		inputBinds[p2Right] = { KEY_Right, CONTROLLER_RTHUMBSTICK_RIGHT };
+		logKeybinds("built-in defaults (Custom Keybinds mod not loaded)");
 		return;
 	}
 
@@ -176,6 +189,7 @@ void updateKeybinds() {
 	for (int i = 0; i < v.size(); i++) binds[p2Right].emplace(v[i].key);
 
 	inputBinds = binds;
+	logKeybinds("Custom Keybinds mod");
 }
 #endif
 
