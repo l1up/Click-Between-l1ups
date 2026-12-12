@@ -5,7 +5,7 @@ Normal CBF breaks SOCD Last Input Priority (also known as Snappy Tappy); this fo
 To install this fork your gotta download it from the releases tab, but if you want to fork it i recomment using Github Actions if your own builds dont work.
 
 ### Original Features:
-- Custom in-mod SOCD (SOCD for non SOCD compatible devices) !!!
+- Custom in-game SOCD (SOCD for non SOCD compatible devices) !!!
 - Enable SOCD compatibility.
 - "Force SOCD" option (Linux/Wine keyboard path): the mod applies its own Last Input Priority to Player 1's keys, independent of the keyboard's SOCD setting. Several keys on one action stay held until the last is released, and when Left and Right are held together the last one pressed wins. In levels that are not in 2-player mode, Player 2's keys count as Player 1's; in 2-player mode levels they are left alone.
 - Remove SOCD exploit that let you do some weird swift click stuff and other shenaniganz (good thing).
