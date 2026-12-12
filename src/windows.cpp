@@ -178,10 +178,18 @@ void linuxCheckInputs() {
 
 			player1 = action <= p1Right;
 
-			// Force SOCD: player 1's keys are handled entirely by the mod's own last-input-priority
-			if (forceSocd && player1) {
-				socd::Action socdAction = action == p1Jump ? socd::Action::Jump
-					: action == p1Left ? socd::Action::Left
+			// Force SOCD: player 1's keys are handled entirely by the mod's own last-input-priority.
+			// In levels that are NOT in 2-player mode there is only one set of controls, so player 2's keys
+			// are folded into player 1's (e.g. W as P2 jump and Up as P1 jump act as one jump input).
+			// In 2-player mode levels player 2's keys are left alone, so the two players keep separate controls.
+			bool foldPlayer2 = false;
+			if (forceSocd && !player1) {
+				PlayLayer* pl = PlayLayer::get();
+				foldPlayer2 = pl && pl->m_level && !pl->m_level->m_twoPlayerMode;
+			}
+			if (forceSocd && (player1 || foldPlayer2)) {
+				socd::Action socdAction = (action == p1Jump || action == p2Jump) ? socd::Action::Jump
+					: (action == p1Left || action == p2Left) ? socd::Action::Left
 					: socd::Action::Right;
 				forceSocdState.onKey(socdAction, keyCode, value == Press,
 					(double)ev.time.QuadPart / (double)freq.QuadPart, forceSocdOut);

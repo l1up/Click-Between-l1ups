@@ -114,7 +114,7 @@
 		},
 		"force-socd": {
 			"name": "Force SOCD",
-			"description": "Applies the mod's own Last Input Priority to Player 1's keyboard keys, whatever the keyboard itself does (works with keyboard SOCD on or off).\n- Several keys bound to the same action: the action stays held until the last of them is released.\n- Left and Right held together: the last one pressed wins, and the other takes over again when the winner is released.\nWhen on, this replaces \"SOCD Compatibility\" for Player 1.",
+			"description": "Applies the mod's own Last Input Priority to Player 1's keyboard keys, whatever the keyboard itself does (works with keyboard SOCD on or off).\n- Several keys bound to the same action: the action stays held until the last of them is released.\n- Left and Right held together: the last one pressed wins, and the other takes over again when the winner is released.\nIn levels that are not in 2-player mode, Player 2's keys count as Player 1's (so W as P2 jump and Up as P1 jump work as one jump key). In 2-player mode levels Player 2's keys are left alone.\nWhen on, this replaces \"SOCD Compatibility\" for the keys it handles.",
 			"type": "bool",
 			"default": false,
 			"enable-if": "saved:you-must-be-on-linux-to-change-this && wine-workaround",
