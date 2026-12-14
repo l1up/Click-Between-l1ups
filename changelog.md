@@ -1,3 +1,10 @@
+# 1.4.1
+Ported fixes from Click Between Frames v1.5.1 (staying on GD 2.2081 / Geode 5.11.2):
+- Fix the mod not working when releasing in robot
+- Fix the mod not working with ball copter/cube copter
+- Fix restart keybinds changing alignment
+- Remove libevdev dependency on Linux
+
 # 1.4.0
 - Added in-game SOCD option for devices that dont include SOCD on their configuration softwares.
 
