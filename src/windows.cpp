@@ -76,6 +76,10 @@ static void emitForceSocd() {
 	forceSocdOut.clear();
 }
 
+void linuxSetForceSocdReclick(bool on) {
+	forceSocdState.setReclick(on);
+}
+
 void linuxResetKeyState() {
 	for (auto& s : heldKeys) s.clear();
 	for (auto& p : pendingReleases) p.active = false;

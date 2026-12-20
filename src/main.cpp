@@ -908,6 +908,10 @@ $on_mod(Loaded) {
 		linuxResetKeyState(); // the two modes track keys differently, so start clean
 	});
 
+	linuxSetForceSocdReclick(Mod::get()->getSettingValue<bool>("reenable-double-clicks"));
+	listenForSettingChanges<bool>("reenable-double-clicks", +[](bool enable) {
+		linuxSetForceSocdReclick(enable);
+	});
 
 	(void) Mod::get()->hook(
 		reinterpret_cast<void*>(geode::base::get() + 0x71ef0),

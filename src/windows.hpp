@@ -28,4 +28,5 @@ void windowsSetup();
 void linuxCheckInputs();
 void linuxHeartbeat();
 void linuxResetKeyState();
+void linuxSetForceSocdReclick(bool on);
 void linuxShutdown();
