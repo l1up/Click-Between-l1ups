@@ -121,10 +121,10 @@
 			"platforms": ["win"]
 		},
 		"reenable-double-clicks": {
-			"name": "ReEnable Double Clicks",
+			"name": "Fix doubleclicks",
 			"description": "Force SOCD only. When a jump key is already held and you press a second jump key, the game gets a new click (release + press in the same frame) and the jump stays held. Without this, the extra press is just ignored because the jump is already held.",
 			"type": "bool",
-			"default": false,
+			"default": true,
 			"enable-if": "saved:you-must-be-on-linux-to-change-this && wine-workaround && force-socd",
 			"platforms": ["win"]
 		},
